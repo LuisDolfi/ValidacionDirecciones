@@ -5,6 +5,10 @@
 <!-- resultado.html -->
 <h2>Resultado</h2>
 
+{% if nota %}
+  <p style="color:#b26a00"><em>{{ nota }}</em></p>
+{% endif %}
+
 <p>Ingresaste: <strong>{{ ingresada }}</strong></p>
 <p>Normalizada: <strong>{{ normalizada }}</strong> {% if tipo_via %} <em>({{ tipo_via }})</em>{% endif %}</p>
 

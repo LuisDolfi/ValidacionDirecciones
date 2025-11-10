@@ -10,10 +10,9 @@
 <body>
   <!-- Form principal -->
   <h1>Validador de direcciones</h1>
-  <form method="post" action="{% url 'validar' %}">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Validar</button>
-  </form>
+<form action="{% url 'validar' %}" method="get">
+  <input type="text" name="direccion" placeholder="Ej: Queirel 3361" required style="width:340px">
+  <button type="submit">Validar</button>
+</form>
 </body>
 </html>

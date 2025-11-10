@@ -53,46 +53,6 @@ def parsear(texto: str) -> EstadoDireccion:
     e.via = via_txt if via_txt else None
     return e
 
-"""def validar(e: EstadoDireccion):
-    cat = catalogo_vias()
-
-    # 1) vía (calle/avenida)
-    if not e.via:
-        e.falta.append("via")
-    else:
-        hit = buscar_via_fuzzy(e.via, cat, base_cut=80)
-        if hit["ok"]:
-            e.via = hit["match"]; e.via_tipo = hit["tipo"]
-            if hit["score"] < 95:
-                e.sugerencias["via"] = {"propuesta": hit["match"], "score": hit["score"]}
-        else:
-            e.motivo = "Calle/Avenida no encontrada"
-            e.sugerencias["via"] = {"propuesta": None, "score": hit["score"]}
-
-    # 2) chacra / manzana (si el caso incluye)
-    if e.chacra:
-        ch = load_chacras()
-        col = "nro" if "nro" in ch.columns else [c for c in ch.columns if "chacra" in c.lower()][0]
-        if not (ch[col].astype(str) == str(e.chacra)).any():
-            e.motivo = f"Chacra {e.chacra} inexistente"
-
-    if e.manzana:
-        mz = load_manzanas()
-        # heurística de columna con letra
-        cand_cols = [c for c in mz.columns if "manz" in c.lower() or "letra" in c.lower()]
-        if cand_cols:
-            colm = cand_cols[0]
-            if not (mz[colm].astype(str).str.upper() == e.manzana.upper()).any():
-                e.motivo = f"Manzana {e.manzana} inexistente"
-
-    # 3) altura opcional (por ahora sólo exigimos si el usuario la incluyó y no es numérica)
-    if "altura" in (e.falta or []):
-        pass
-
-    # estado final
-    e.valida = (e.motivo is None) and ("via" not in (e.falta or []))
-    return e"""
-
 def validar(request):
     # ...
     q_via = request.POST.get("direccion", "").strip()

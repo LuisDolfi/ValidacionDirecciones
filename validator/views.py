@@ -9,154 +9,90 @@ from valid_dir.services.validator import evaluar_direccion
 from django.views.decorators.csrf import csrf_exempt
 from valid_dir.services.score import top_matches
 import os
+import re
 from django.shortcuts import render
 
 
-# Cambiar la segunda función validar por:
-def validar_json(request):
-    """API para validación via AJAX"""
-    q = request.GET.get("q", "")
-    return JsonResponse(evaluar_direccion(q))
-
-def validar(request):
-    if request.method == "POST":
-        q_raw = request.POST.get("direccion", "").strip()  # o el nombre real del input
-        # TODO: si ya tenés un parser que separa via/altura/barrio, reutilizalo:
-        via_usuario = q_raw  # aquí consideramos todo como vía; integrá tu parse si ya lo tenés
-
-        cat = catalogo_vias()
-        kq = normalizar_key(via_usuario)
-
-        status = "baja"
-        score  = 0
-        mejor_pretty = None
-        mejor_tipo   = None
-        sugerencias  = []
-
-        # Exacto por key
-        if kq in cat:
-            mejor_pretty, mejor_tipo = cat[kq]
-            score  = 100
-            status = "exacta"
-        else:
-            # candidatos IA (fuzzy mejorado)
-            candidatos = top_matches(via_usuario, cat, k=5)
-            if candidatos:
-                mejor_pretty, mejor_tipo, score = candidatos[0]
-                if score >= 90:
-                    status = "alta"
-                    sugerencias = candidatos[1:3]
-                elif score >= 75:
-                    status = "media"
-                    sugerencias = candidatos[1:5]
-                else:
-                    status = "baja"
-                    sugerencias = candidatos[:5]
-            else:
-                status = "baja"
-                score  = 0
-
-        # Colores por estado
-        color = {"exacta":"green", "alta":"green", "media":"orange", "baja":"red"}[status]
-
-        ctx = {
-            "ingresada": q_raw,
-            "normalizada": mejor_pretty or "",
-            "tipo_via": mejor_tipo or "",
-            "score": score,
-            "status": status,     # "exacta" | "alta" | "media" | "baja"
-            "color": color,       # para badge
-            "sugerencias": sugerencias,  # lista de (pretty, tipo, score)
-        }
-        return render(request, "validador/resultado.html", ctx)
-
-    # GET → formulario
-    return render(request, "home.html", {})
-
-
-
-#---------------------------------
-#   Seteo la página de inicio
-#---------------------------------
+NUM_RE = re.compile(r"^\s*(.+?)\D(\d{1,6})\s*(?:,.*)?$")
 
 def home(request):
-    return render(request, 'validator/home.html', {'form': DireccionForm()})
- #                      ^^^^^^^^^^^^^^^^^^^^^^ <- acá se elige la plantilla
-"""
-#--------------------------------------
-#   Formulario de Ingreso de Consultas
-#--------------------------------------
+    return render(request, "validator/home.html", {})
+
+RE_NUMERO = re.compile(r"\d{1,6}")
+RE_INTER = re.compile(r"\b(esq\.?|esquina| y | & | con |\/)\b", re.IGNORECASE)
+
+def es_interseccion(q: str) -> bool:
+    qn = " " + (q or "").strip().lower() + " "
+    # si no hay número y hay conectores típicos de intersección → true
+    return (RE_NUMERO.search(qn) is None) and (RE_INTER.search(qn) is not None)
+
 def validar(request):
-    if request.method != 'POST':
-        return redirect('home')
+    # ACEPTA GET y POST
+    data = request.POST if request.method == "POST" else request.GET
+    q_via = (data.get("direccion") or "").strip()
+
+    # si no vino texto, volvemos al home
+    if not q_via:
+        return render(request, "validator/home.html", {})
     
-    entrada = request.POST.get('direccion', '')
-    normal = normalizar_texto(entrada)
-    calle, altura, unidad, barrio, cp, = parsear_componentes(normal)
-
-    problemas = reglas_basicas(calle, altura, normal)
-    es_valida = (len(problemas) == 0)
-    sugerencia_txt = sugerir(calle, altura)
-    puntaje = score(calle, altura, barrio, cp, problemas)
-    calidad = 'exacta' if es_valida and puntaje >= 90 else ('aprox' if puntaje >= 60 else 'ambigua')
-
-    return render(request, 'validator/resultado.html', {
-    'entrada': entrada, 'normal': normal,
-    'calle': calle, 'altura': altura, 'unidad': unidad, 'barrio': barrio, 'cp': cp,
-    'problemas': problemas, 'es_valida': es_valida,
-    'sugerencia': sugerencia_txt, 'score': puntaje, 'calidad': calidad,
-})
-
-"""
-
-# from .models import EstadoDireccion  # si lo usás, OK; PERO no lo llames 'request'
-
-def validar(request):
-    if request.method == "POST":
-        data = request.POST  # <- usa 'data', no sobrescribas 'request'
-        q_via = data.get("direccion", "").strip()
-
-        cat = catalogo_vias()
-
-        mejor_pretty = None
-        mejor_tipo   = None
-        sugerencias  = []
-        score        = 0
-        status       = "baja"
-
-        res = buscar_via_fuzzy(q_via, cat)
-        if res.get("ok"):
-            mejor_pretty = res.get("match")
-            mejor_tipo   = res.get("tipo", "")
-            score        = int(res.get("score", 0))
-            status       = "exacta" if score >= 98 else ("alta" if score >= 90 else "media")
-        else:
-            cand = top_matches(q_via, cat, k=5) or []
-            if cand:
-                mejor_pretty, mejor_tipo, score = cand[0]
-                score = int(score)
-                if score >= 90:
-                    status = "alta";   sugerencias = cand[1:3]
-                elif score >= 75:
-                    status = "media";  sugerencias = cand[1:5]
-                else:
-                    status = "baja";   sugerencias = cand[:5]
-            else:
-                status = "baja"; score = 0; sugerencias = []
-
+        # --- nuevo: caso intersección sin altura ---
+    if es_interseccion(q_via):
         ctx = {
             "ingresada": q_via,
-            "normalizada": mejor_pretty or "",
-            "tipo_via": mejor_tipo or "",
-            "score": score,
-            "status": status,
-            "color": {"exacta":"green","alta":"green","media":"orange","baja":"red"}[status],
-            "sugerencias": sugerencias,  # lista de (pretty, tipo, score)
+            "normalizada": "",
+            "tipo_via": "",
+            "score": 40,                # o 0 si querés
+            "status": "incompleta",     # NO válida
+            "color": "orange",
+            "sugerencias": [],
+            "nota": "Parece una intersección. Agregá un número de altura para validar.",
         }
-        return render(request, "resultado.html", ctx)
+        return render(request, "validator/resultado.html", ctx)
 
-    # GET
-    return render(request, "home.html", {})
+    # --- tus reglas de “anoche”: fuzzy + score textual ---
+    cat = catalogo_vias()
+
+    mejor_prety = None
+    mejor_tipo  = None
+    sugerencias = []
+    score       = 0
+    status      = "baja"
+
+    res = buscar_via_fuzzy(q_via, cat)
+    if not RE_NUMERO.search(q_via):
+        if score >= 90:
+            score = 75
+        if status in ("alta", "exacta"):
+            status = "media"
+    if res.get("ok"):
+        mejor_prety = res.get("match")
+        mejor_tipo  = res.get("tipo", "")
+        score       = int(res.get("score", 0))
+        status      = "exacta" if score >= 98 else ("alta" if score >= 90 else "media")
+    else:
+        cand = top_matches(q_via, cat, k=5) or []
+        if cand:
+            mejor_prety, mejor_tipo, score = cand[0]
+            score = int(score)
+            if score >= 90:
+                status = "alta";   sugerencias = cand[1:3]
+            elif score >= 75:
+                status = "media";  sugerencias = cand[1:5]
+            else:
+                status = "baja";   sugerencias = cand[:5]
+        else:
+            status = "baja"; score = 0; sugerencias = []
+
+    ctx = {
+        "ingresada": q_via,
+        "normalizada": (mejor_prety or ""),
+        "tipo_via": (mejor_tipo or ""),
+        "score": score,
+        "status": status,
+        "color": {"exacta":"green","alta":"green","media":"orange","baja":"red"}[status],
+        "sugerencias": sugerencias,  # lista de (pretty, tipo, score)
+    }
+    return render(request, "validator/resultado.html", ctx)
 
 # Función temporal de diagnóstico
 def diagnosticar_datos(request):

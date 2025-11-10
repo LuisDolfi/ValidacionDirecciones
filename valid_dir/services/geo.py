@@ -212,56 +212,6 @@ def buscar_via_fuzzy(q: str, cat: dict, base_cut=80):
     # Si hay varias y el usuario no especificó tipo, devolvemos ambigüedad con opciones
     return {"ok": True, "best": None, "candidatos": candidatos, "score": score}
 
-"""def buscar_via_fuzzy(q: str, cat: dict, base_cut=80):
-    kq = normalizar_key(q)
-    keys = list(cat.keys())
-
-    # exact/contains por key
-    for k in [kq] + [k for k in keys if kq in k or k in kq]:
-        if k in cat:
-            # preferí tipo según lo que escribió el usuario (si puso 'av' o 'calle')
-            pref = "AVENIDA" if re.search(r'^\s*(av|avda|avenida)\b', q, re.I) else \
-                   "CALLE"   if re.search(r'^\s*(c|calle)\b', q, re.I) else None
-            cand = cat[k]
-            if pref:
-                cand = sorted(cand, key=lambda t: t[1] != pref)
-            return {"ok": True, "candidatos": cand, "score": 95}
-
-    # fuzzy por key
-    from rapidfuzz import process, fuzz
-    mk, score, _ = process.extractOne(kq, keys, scorer=fuzz.token_set_ratio)
-    min_cut = max(base_cut, 85 if len(kq) <= 6 else 80)
-    if score >= min_cut:
-        cand = cat[mk]
-        return {"ok": True, "candidatos": cand, "score": int(score)}
-
-    return {"ok": False, "score": int(score)}"""
-
-"""def buscar_via_fuzzy(q: str, cat: dict, score_cut=80):
-    qn = normalizar_nombre(q)
-    choices = list(cat.keys())
-
-    if not choices: 
-        return {"ok": False, "score": 0}
-    
-    # Primero buscar match exacto o que contenga la consulta
-    for choice in choices:
-        if qn.lower() in choice.lower() or choice.lower() in qn.lower():
-            orig, tipo = cat[choice]
-            print(f"🎯 Match por contenido: '{qn}' -> '{choice}'")
-            return {"ok": True, "match": orig, "tipo": tipo, "score": 95}
-    
-    # Si no hay match por contenido, usar fuzzy
-    match, score, _ = process.extractOne(qn, choices, scorer=fuzz.WRatio)
-    print(f"🔍 Búsqueda: '{q}' -> '{qn}' | Match: '{match}' | Score: {score}")
-    
-    # Aumentar score cut para evitar matches parciales débiles
-    if score >= max(score_cut, 85):  # ← Mínimo 85 de score
-        orig, tipo = cat[match]
-        return {"ok": True, "match": orig, "tipo": tipo, "score": score}
-    
-    return {"ok": False, "score": score}"""
-
 def existe_calle(nombre: str) -> bool:
     cat = catalogo_vias()
     qn = normalizar_nombre(nombre)

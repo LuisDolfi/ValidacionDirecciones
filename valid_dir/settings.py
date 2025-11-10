@@ -63,7 +63,7 @@ ROOT_URLCONF = 'valid_dir.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'], # <-- Indica a Django dónde buscar las plantillas
+        'DIRS': [], # <-- Indica a Django dónde buscar las plantillas
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
